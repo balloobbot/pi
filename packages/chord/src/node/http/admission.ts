@@ -20,12 +20,17 @@ export type Connection = {
 	readonly remoteAddress?: string;
 };
 
-/** An admitted request: its provenance, its own origin, the origin allowed to frame it (a relay's), how it came. */
+/**
+ * An admitted request: its provenance, its own origin, the origin allowed to frame it and the path prefix it is served
+ * below (a relay's), how it came.
+ */
 export type Admitted = {
 	readonly kind: "admitted";
 	readonly provenance: Provenance;
 	readonly origin: string;
 	readonly framer: string | undefined;
+	/** The path the browser sees before every path of this app, as its relay says; `""` without one. */
+	readonly prefix: string;
 	/** The allowed host it came through: its connections end when that host leaves. */
 	readonly allowed: string | undefined;
 	/** The relay that verified it: its connections end when that relay leaves. */
@@ -61,6 +66,7 @@ export function admit(
 				provenance: LOCAL,
 				origin: `http://${host}`,
 				framer: undefined,
+				prefix: "",
 				allowed: undefined,
 				relay: undefined,
 			};
@@ -72,6 +78,7 @@ export function admit(
 		provenance: { kind: "remote", host },
 		origin: `https://${host}`,
 		framer: undefined,
+		prefix: "",
 		allowed: host,
 		relay: undefined,
 	};
@@ -153,17 +160,27 @@ function relayed(request: Incoming, relays: readonly HttpRelay[]): Admitted | Re
 			const error = new Error(`relay ${relay.name}: ${JSON.stringify(origin)} is no origin`);
 			return { kind: "refused", failed: { relay: relay.name, error } };
 		}
+		// It reaches the CSP and the page's HTML, neither of which escapes it.
+		const { prefix } = verified;
+		if (prefix !== undefined && !PREFIX.test(prefix)) {
+			const error = new Error(`relay ${relay.name}: ${JSON.stringify(prefix)} is no path prefix`);
+			return { kind: "refused", failed: { relay: relay.name, error } };
+		}
 		return {
 			kind: "admitted",
 			provenance: { kind: "relayed", relay: relay.name, origin: verified.origin },
 			origin: verified.origin,
 			framer: verified.framer,
+			prefix: prefix ?? "",
 			allowed: undefined,
 			relay,
 		};
 	}
 	return REFUSED;
 }
+
+/** A path prefix: `/` and a segment of unreserved URL characters, once or more; no `.` or `..`, which a browser resolves. */
+const PREFIX = /^(?:\/(?!\.{1,2}(?:\/|$))[A-Za-z0-9\-._~]+)+$/;
 
 /** Whether `text` is exactly an origin (`https://host[:port]`): what the URL parser serializes it to. */
 function isOrigin(text: string): boolean {

@@ -138,11 +138,11 @@ function csp(admitted: Admitted | undefined, router: Router | undefined): readon
 	return [`${text.slice(0, at)}'nonce-`, `'${text.slice(at + NONCE.length)}`];
 }
 
-/** Where scripts may come from: the contributed script paths of the request's origin, else the whole origin. */
+/** Where scripts may come from: the contributed script paths of the request's origin (below its prefix), else the whole origin. */
 function scriptSources(admitted: Admitted | undefined, router: Router | undefined): string[] {
 	const paths = router?.scripts ?? [];
 	if (admitted === undefined || paths.length === 0) return ["'self'"];
-	return paths.map((path) => `${admitted.origin}${path}`);
+	return paths.map((path) => `${admitted.origin}${admitted.prefix}${path}`);
 }
 
 /** Where the nonce goes in the CSP's text while it is made. */

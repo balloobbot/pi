@@ -156,7 +156,8 @@ describe("assets", () => {
 			expect.stringMatching(/^\/_chord\/web\/assets\/logo-[A-Z0-9]+\.png$/),
 		]);
 		const css = new TextDecoder().decode(base.files.get(base.style!)!.bytes);
-		for (const path of assets) expect(css).toContain(path);
+		// Relative to the stylesheet, so they load below whatever path prefix the page has.
+		for (const path of assets) expect(css).toContain(`url("./${path.slice("/_chord/web/".length)}")`);
 		expect(base.files.get(assets[0]!)!.mime).toBe("font/woff2");
 	});
 });
@@ -183,9 +184,11 @@ describe("lazy chunks", () => {
 		const [shared, lazy] = chunks as [string, string];
 		expect(base.preload).toEqual([shared]);
 		const script = scriptOf(base);
-		expect(script).toContain(`import("${lazy}")`);
-		expect(script).toContain(`from"${shared}"`);
-		expect(new TextDecoder().decode(base.files.get(lazy)!.bytes)).toContain(`from"${shared}"`);
+		// Relative, so the files load below whatever path prefix the page has.
+		const name = (path: string) => path.slice(path.lastIndexOf("/") + 1);
+		expect(script).toContain(`import("./lazy/${name(lazy)}")`);
+		expect(script).toContain(`from"./lazy/${name(shared)}"`);
+		expect(new TextDecoder().decode(base.files.get(lazy)!.bytes)).toContain(`from"./${name(shared)}"`);
 		// The shared module is in the shared chunk only: one instance for the script and the chunk.
 		expect(script).not.toContain("Math.random");
 		expect(base.files.get(lazy)!.mime).toBe("text/javascript; charset=utf-8");

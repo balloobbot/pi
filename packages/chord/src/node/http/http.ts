@@ -36,7 +36,7 @@ import { DefaultHeaders, Nonces } from "./headers.ts";
 import { type Incoming, webIncoming } from "./incoming.ts";
 import { connectionOf, type Handler, type ListenAddress, NodeIncoming, NodeListener, type Served } from "./node.ts";
 import { HttpFailure, type HttpRequest, WebRequest } from "./request.ts";
-import { type Answer, answerOf, errorAnswer, type HttpResponse, webResponse } from "./response.ts";
+import { type Answer, answerOf, below, errorAnswer, type HttpResponse, webResponse } from "./response.ts";
 import { composeRouter, Http, type HttpRoute, type RouteMatch, type Router } from "./router.ts";
 import { type LinkOptions, Upgrades } from "./upgrades.ts";
 
@@ -344,7 +344,13 @@ class Component<P extends Principal> implements HttpComponent<P>, Handler {
 		const failed = (error: unknown): void =>
 			this.#onError({ kind: "response_failed", pattern: match.pattern, error });
 		try {
-			return answerOf(response, incoming, this.#defaults.of(admitted, router, request.nonce), ctx, failed);
+			return answerOf(
+				below(response, request.prefix),
+				incoming,
+				this.#defaults.of(admitted, router, request.nonce),
+				ctx,
+				failed,
+			);
 		} catch (error) {
 			failed(error);
 			return this.refusal(500, admitted, router, request.method === "HEAD");

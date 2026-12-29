@@ -10,7 +10,7 @@
 // (`base-process.ts`).
 
 import { createHash } from "node:crypto";
-import { dirname, extname, parse, relative, resolve, sep } from "node:path";
+import { dirname, extname, parse, posix, relative, resolve, sep } from "node:path";
 import type { BuildResult, Plugin } from "esbuild";
 import type { Context } from "../../context/index.ts";
 import { esbuildBuild } from "../esbuild.ts";
@@ -108,7 +108,7 @@ export async function buildHere(request: Extract<BaseRequest, { readonly kind: "
 		plugins: [baseEntry(entry), recordedSources(inputs)],
 		logLevel: "silent",
 	});
-	return { ...servedOutputs(outputKeys(result, outdir), prefix), inputs };
+	return { ...servedOutputs(outputKeys(result, outdir, prefix), prefix), inputs };
 }
 
 /** The folder of a page's chunks, under the surface's prefix. */
@@ -148,7 +148,10 @@ function baseEntry(entry: string): Plugin {
 	};
 }
 
-/** A build's outputs and static imports keyed by their path under `outdir` (`base.js`, `lazy/…`, `assets/…`). */
+/**
+ * A build's outputs and static imports keyed by their path under `outdir` (`base.js`, `lazy/…`, `assets/…`); in `files`
+ * the chunks and assets an output loads by itself are named relative to it.
+ */
 type Outputs = {
 	readonly files: readonly { readonly key: string; readonly contents: Uint8Array }[];
 	readonly imports: ReadonlyMap<string, readonly string[]>;
@@ -156,20 +159,48 @@ type Outputs = {
 
 /**
  * `result`'s outputs keyed under `outdir`, the native paths of the outputs and of the metafile's edges (relative to
- * esbuild's working directory, this process's) normalized once.
+ * esbuild's working directory, this process's) normalized once; the files esbuild gave addresses under `prefix`
+ * (`publicPath`).
  */
-function outputKeys(result: BuildResult<{ write: false; metafile: true }>, outdir: string): Outputs {
+function outputKeys(result: BuildResult<{ write: false; metafile: true }>, outdir: string, prefix: string): Outputs {
 	const key = (path: string): string => relative(outdir, resolve(path)).split(sep).join("/");
-	const imports = new Map(
-		Object.entries(result.metafile.outputs).map(([path, output]) => [
-			key(path),
-			output.imports.filter(({ kind }) => kind === "import-statement").map(({ path: imported }) => key(imported)),
-		]),
-	);
+	const imports = new Map<string, readonly string[]>();
+	const loads = new Map<string, readonly string[]>();
+	for (const [path, output] of Object.entries(result.metafile.outputs)) {
+		const of = (kinds: ReadonlySet<string>) =>
+			output.imports.filter(({ kind }) => kinds.has(kind)).map(({ path: imported }) => key(imported));
+		imports.set(key(path), of(STATIC));
+		loads.set(key(path), of(LOADED));
+	}
 	return {
-		files: result.outputFiles.map((output) => ({ key: key(output.path), contents: output.contents })),
+		files: result.outputFiles.map((output) => {
+			const from = key(output.path);
+			return { key: from, contents: relativeTo(from, output.contents, loads.get(from) ?? [], prefix) };
+		}),
 		imports,
 	};
+}
+
+/** The metafile's kind of a script's static import. */
+const STATIC: ReadonlySet<string> = new Set(["import-statement"]);
+
+/**
+ * The metafile's kinds of what the browser loads by itself, from an address in an output: a script's imports and a
+ * stylesheet's `url()`. An asset a script imports is a text its code reads, from no place of its own.
+ */
+const LOADED: ReadonlySet<string> = new Set(["import-statement", "dynamic-import", "url-token"]);
+
+/**
+ * The contents of output `from` with the outputs it loads (`loads`, by key) named relative to it instead of under
+ * `prefix`: the browser finds them beside it, also where a relay serves the app below a path of its own.
+ */
+function relativeTo(from: string, contents: Uint8Array, loads: readonly string[], prefix: string): Uint8Array {
+	if (loads.length === 0) return contents;
+	let text = new TextDecoder().decode(contents);
+	for (const key of new Set(loads)) {
+		text = text.replaceAll(`${prefix}${key}`, `./${posix.relative(posix.dirname(from), key)}`);
+	}
+	return new TextEncoder().encode(text);
 }
 
 /**

@@ -89,12 +89,15 @@ export class PublishedScripts {
 
 	/**
 	 * Where position `line`:`column` (from 1, as a page's stack names them) of the file at `url` (a kept set's plugin
-	 * script or combined file, its URL as the page loaded it) is in its plugin's sources; `fn`, the frame's function as
-	 * the stack names it, is named by the map too. `undefined` for a file of no kept set, a line past every part, or a
+	 * script or combined file, its URL as the page loaded it, below any path prefix) is in its plugin's sources; `fn`, the
+	 * frame's function as the stack names it, is named by the map too. `undefined` for a file of no kept set, a line past every part, or a
 	 * position the map covers with no source.
 	 */
 	pagePosition(url: string, line: number, column: number, fn?: string): PagePosition | undefined {
-		const { path } = splitUrl(url);
+		const loaded = splitUrl(url).path;
+		const start = loaded.indexOf(this.#prefix);
+		if (start === -1) return undefined;
+		const path = loaded.slice(start);
 		for (let index = this.#sets.length - 1; index >= 0; index--) {
 			const set = this.#sets[index]!;
 			const script = set.scripts.get(path);
@@ -171,7 +174,11 @@ export class PublishedScripts {
 				? undefined
 				: {
 						path: `${stem}.${createHash("sha256").update(css).digest("hex").slice(0, 16)}.css`,
-						file: { mime: CSS, bytes: new TextEncoder().encode(css) },
+						// Its assets relative to it (`plugin/…css` beside `assets/`): one file for every prefix a relay serves below.
+						file: {
+							mime: CSS,
+							bytes: new TextEncoder().encode(css.replaceAll(`${this.#prefix}assets/`, "../assets/")),
+						},
 					};
 		const files = assets.map((asset) => ({
 			path: `${this.#prefix}assets/${asset.name}`,

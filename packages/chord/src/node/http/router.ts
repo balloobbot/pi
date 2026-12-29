@@ -56,11 +56,15 @@ export type WebSocketHandle = WebSocket;
 
 /**
  * A relay (Radius): a forwarder on loopback that sends forwarded headers. `verify` recognizes its requests (a
- * secret header, a signature) and names the origin the request came from and the origin allowed to frame it.
+ * secret header, a signature) and names the origin the request came from, the origin allowed to frame it, and, for a
+ * proxy serving the app below a path, that path (`prefix`: `/apps/pi`, no trailing `/`, only unreserved URL
+ * characters; any other form refuses the request). The proxy takes the prefix off before it forwards.
  */
 export type HttpRelay = {
 	readonly name: string;
-	readonly verify: (request: Request) => { readonly origin: string; readonly framer?: string } | undefined;
+	readonly verify: (
+		request: Request,
+	) => { readonly origin: string; readonly framer?: string; readonly prefix?: string } | undefined;
 };
 
 /** What a plugin contributes to `Http`: a plain value, or a writable of one (its change recomposes the router). */

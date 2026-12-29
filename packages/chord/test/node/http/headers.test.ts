@@ -28,6 +28,7 @@ const LOCAL: Admitted = {
 	provenance: { kind: "local" },
 	origin: "http://127.0.0.1:8788",
 	framer: undefined,
+	prefix: "",
 	allowed: undefined,
 	relay: undefined,
 };

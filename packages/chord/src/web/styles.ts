@@ -17,19 +17,22 @@ export class PageStyles implements ClientStyles {
 	readonly #current = new Map<string, Sheet>();
 	/** The stylesheets fetched inactive for the update under way, by plugin. */
 	readonly #prepared = new Map<string, Sheet>();
+	readonly #prefix: string;
 	readonly #report: (error: ClientError) => void;
 
 	/**
 	 * Takes the page's own links of the plugins' stylesheets (`initial`, by plugin) with how their loads ended so far
-	 * (`ended`, by `href`, as the bootstrap recorded them).
+	 * (`ended`, by `href`, as the bootstrap recorded them). Every link's `href` is below `prefix`.
 	 */
 	constructor(
+		prefix: string,
 		initial: Readonly<Record<string, string>>,
 		ended: Readonly<Record<string, "load" | "error">>,
 		report: (error: ClientError) => void,
 	) {
+		this.#prefix = prefix;
 		this.#report = report;
-		const plugins = new Map(Object.entries(initial).map(([plugin, href]) => [href, plugin]));
+		const plugins = new Map(Object.entries(initial).map(([plugin, css]) => [prefix + css, plugin]));
 		for (const link of document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')) {
 			const href = link.getAttribute("href") ?? "";
 			const plugin = plugins.get(href);
@@ -40,21 +43,22 @@ export class PageStyles implements ClientStyles {
 	async prepare(set: ScriptSet, signal: AbortSignal): Promise<void> {
 		const waits: Promise<void>[] = [];
 		for (const [index, { name, css }] of set.plugins.entries()) {
-			if (css === undefined || this.#current.get(name)?.loadedFrom(css) === true) {
+			const href = css === undefined ? undefined : this.#prefix + css;
+			if (href === undefined || this.#current.get(name)?.loadedFrom(href) === true) {
 				this.#drop(name);
 				continue;
 			}
 			let sheet = this.#prepared.get(name);
-			if (sheet === undefined || !sheet.usableFor(css)) {
+			if (sheet === undefined || !sheet.usableFor(href)) {
 				this.#drop(name);
-				sheet = Sheet.inactive(css);
+				sheet = Sheet.inactive(href);
 				this.#insert(sheet.link, name, set.plugins.slice(0, index), set.plugins.slice(index + 1));
 				this.#prepared.set(name, sheet);
 			}
 			waits.push(
 				sheet.wait(signal).then((outcome) => {
 					if (outcome.kind === "failed") {
-						this.#report({ kind: "stylesheet_failed", plugin: name, url: css, reason: outcome.reason });
+						this.#report({ kind: "stylesheet_failed", plugin: name, url: href, reason: outcome.reason });
 					}
 				}),
 			);

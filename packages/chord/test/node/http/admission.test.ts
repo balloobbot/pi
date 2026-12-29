@@ -28,6 +28,7 @@ describe("provenance", () => {
 				provenance: { kind: "local" },
 				origin: `http://${host.toLowerCase()}`,
 				framer: undefined,
+				prefix: "",
 				allowed: undefined,
 				relay: undefined,
 			});
@@ -54,6 +55,7 @@ describe("provenance", () => {
 			provenance: { kind: "remote", host: "notes.example.com" },
 			origin: "https://notes.example.com",
 			framer: undefined,
+			prefix: "",
 			allowed: "notes.example.com",
 			relay: undefined,
 		});
@@ -98,6 +100,7 @@ describe("provenance", () => {
 			provenance: { kind: "relayed", relay: "radius", origin: "https://me.radius.example" },
 			origin: "https://me.radius.example",
 			framer: "https://radius.example",
+			prefix: "",
 			allowed: undefined,
 			relay: radius,
 		});
@@ -116,6 +119,46 @@ describe("provenance", () => {
 		}
 		const failed = admitted([host, forwarded], LOOPBACK, [broken]);
 		expect(failed).toMatchObject({ kind: "refused", failed: { relay: "broken", error: { message: "verify" } } });
+	});
+});
+
+describe("a relay's path prefix", () => {
+	const at = (prefix: string) =>
+		admitted(
+			[
+				["host", "127.0.0.1:8788"],
+				["x-forwarded-for", "203.0.113.9"],
+			],
+			LOOPBACK,
+			[{ name: "proxy", verify: () => ({ origin: "https://home.example", prefix }) }],
+		);
+
+	it("is admitted with the request", () => {
+		for (const prefix of ["/pi", "/api/hassio_ingress/aB3-_.~", "/a/..b"]) {
+			expect(at(prefix)).toMatchObject({ kind: "admitted", prefix });
+		}
+	});
+
+	it("refuses the request in any other form", () => {
+		for (const prefix of [
+			"",
+			"/",
+			"pi",
+			"/pi/",
+			"//pi",
+			"/a//b",
+			"/a/../b",
+			"/.",
+			"/pi?x",
+			"/p%69",
+			'/"><script>',
+			"/a;b",
+		]) {
+			expect(at(prefix), prefix).toMatchObject({
+				kind: "refused",
+				failed: { relay: "proxy", error: { message: `relay proxy: ${JSON.stringify(prefix)} is no path prefix` } },
+			});
+		}
 	});
 });
 

@@ -34,8 +34,14 @@ export class PageScripts {
 	/** Fetches waiting for their script to register, by plugin and digest. */
 	readonly #waiting = new Map<string, (script: RegisteredScript) => void>();
 
-	/** Takes over registration from the bootstrap: from now on a script that registers resolves its fetch. */
-	constructor() {
+	readonly #prefix: string;
+
+	/**
+	 * Takes over registration from the bootstrap: from now on a script that registers resolves its fetch. Scripts load
+	 * below `prefix`.
+	 */
+	constructor(prefix: string) {
+		this.#prefix = prefix;
 		(globalThis as Record<string, unknown>)[REGISTER] = (plugin: string, digest: string, run: FacetFunction) => {
 			this.#waiting.get(`${plugin}\0${digest}`)?.({ plugin, digest, run });
 		};
@@ -64,7 +70,7 @@ export class PageScripts {
 				done();
 				reject(new Error(`plugin "${entry.name}": ${entry.url} did not register ${entry.digest}`));
 			});
-			element.src = entry.url;
+			element.src = this.#prefix + entry.url;
 			document.head.append(element);
 		});
 	}

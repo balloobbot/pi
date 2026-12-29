@@ -112,6 +112,11 @@ describe("page positions", () => {
 		const url = published.set.plugins.find(({ name }) => name === "notes")!.url;
 		const [thrown, caller] = framesOf(textOf(published.file(url)!.bytes), url, "notes");
 		expect(thrown!.url).toBe(`${ORIGIN}${url}`);
+		// Also as a page below a relay's path prefix names it.
+		const below = thrown!.url.replace(PREFIX, `/pi/1${PREFIX}`);
+		expect(published.pagePosition(below, thrown!.line, thrown!.column)).toEqual(
+			published.pagePosition(thrown!.url, thrown!.line, thrown!.column),
+		);
 		expect(published.pagePosition(thrown!.url, thrown!.line, thrown!.column)).toMatchObject({
 			plugin: "notes",
 			source: "web.ts",

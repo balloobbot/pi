@@ -328,6 +328,41 @@ describe("default headers", () => {
 	});
 });
 
+describe("a relay's path prefix", () => {
+	it("reaches the routes and a path a redirect names; none without the relay", async () => {
+		const server = await served({
+			"@app/pages": contributing({
+				routes: {
+					"GET /prefix": {
+						public: true,
+						handler: async (request) => ({ kind: "json", value: request.prefix }),
+					},
+					"GET /inside": { public: true, handler: async () => ({ kind: "redirect", to: "/prefix?a=1" }) },
+					"GET /outside": { public: true, handler: async () => ({ kind: "redirect", to: "//other.example/x" }) },
+				},
+				relays: [
+					{
+						name: "proxy",
+						verify: (request) =>
+							request.headers.get("x-relay") === "secret"
+								? { origin: "https://home.example", prefix: request.headers.get("x-prefix") ?? undefined }
+								: undefined,
+					},
+				],
+			}),
+		});
+		const headers = { "x-forwarded-for": "203.0.113.9", "x-relay": "secret", "x-prefix": "/pi/1" };
+		expect((await send(server.port, "GET", "/prefix", { headers })).body.toString()).toBe('"/pi/1"');
+		expect((await send(server.port, "GET", "/prefix")).body.toString()).toBe('""');
+		expect((await send(server.port, "GET", "/inside", { headers })).headers.location).toBe("/pi/1/prefix?a=1");
+		expect((await send(server.port, "GET", "/inside")).headers.location).toBe("/prefix?a=1");
+		expect((await send(server.port, "GET", "/outside", { headers })).headers.location).toBe("//other.example/x");
+		const refused = await send(server.port, "GET", "/prefix", { headers: { ...headers, "x-prefix": "/pi/" } });
+		expect(refused.status).toBe(403);
+		await server.close();
+	});
+});
+
 describe("routes and wraps failing", () => {
 	it("answers a throwing route 500 without its message, a throwing wrap 500 naming its plugin, an HttpFailure its status", async () => {
 		const server = await served({

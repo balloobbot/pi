@@ -85,6 +85,14 @@ export function answerOf(
 	}
 }
 
+/** `response` as the browser of a request below `prefix` needs it: a redirect to a path of the app goes below it. */
+export function below(response: HttpResponse, prefix: string): HttpResponse {
+	// `//host/…` names another origin.
+	return response.kind === "redirect" && /^\/(?!\/)/.test(response.to)
+		? { ...response, to: prefix + response.to }
+		: response;
+}
+
 /** The answer for an error `status` with its reason phrase (or `message`) as plain text. */
 export function errorAnswer(status: number, headers: AnswerHeaders, message?: string, head = false): Answer {
 	return whole(status, headers, "text/plain; charset=utf-8", message ?? STATUS_CODES[status] ?? "", head);

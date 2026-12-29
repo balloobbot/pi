@@ -48,7 +48,7 @@ self.contribute(Http, {
 	maxPayload: 1024 * 1024,                     // its sockets' largest frame
 	hosts: ["notes.example.com"],                // a writable (`self.writable`) to change it
 	framers: ["https://shell.example.com"],      // who may frame the app's pages
-	relays: [{ name: "radius", verify: (request) => verified(request) }],   // { origin, framer? } | undefined
+	relays: [{ name: "radius", verify: (request) => verified(request) }],   // { origin, framer?, prefix? } | undefined
 	csp: { "img-src": ["https://cdn.example.com"] },
 	scripts: ["/_chord/web/"],                   // script-src: these paths of the origin (and the nonce), not all of it
 });
@@ -85,6 +85,11 @@ await http.close(ctx);   // before host.close
   reported as a conflict. A mounted handler passes what it knows of the connection:
   without `localAddress` and `localPort` no request is local. `request.origin` and `request.provenance` come only from
   here.
+- **A path prefix:** a relay whose proxy serves the app below a path, and takes that path off each request, answers it as
+  `prefix` (`/apps/pi`: unreserved characters and `/`, no `/` at the end; another form refuses the request). Routes match
+  without it and read it as `request.prefix` (`""` without one). Chord adds it to a redirect to a path, to the CSP's
+  script paths and to the web surface's `PageAssets`; the page takes it in `startPage({ prefix })`. A cookie's path stays
+  `/`.
 - **Foreign requests** (Fetch Metadata: `Sec-Fetch-Site` neither `same-origin` nor `none`, or a frame not from this
   origin) are never authenticated, except a top-level navigation (`GET`, `navigate`) to a `page: true` route. A foreign
   `Origin` is 403 on every request and upgrade, and an unsafe method from a browser needs the app's own `Origin`; a

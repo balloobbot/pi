@@ -56,6 +56,7 @@ export type WebRoutesOptions = {
  * stylesheets: it records how each one's load ends), then the stylesheets `styles` (the base bundle's first, then each
  * plugin's), the chunks the base script imports (`preload`, fetched beside it), and the scripts `plugins` (deferred)
  * and `script` (the base, an ES module: run after the plugins' script, which it reads). `pageScripts` writes the tags.
+ * A `page` template gets addresses as the browser sees them: below the request's `prefix`.
  */
 export type PageAssets = {
 	readonly bootstrap: string;
@@ -88,8 +89,11 @@ export type WebSurface<P extends Principal> = {
 	 * `Accept-Encoding`) allows; 404 for none, 503 when the build failed.
 	 */
 	file(path: string, accepts: string | null): Promise<HttpResponse>;
-	/** What a page includes now (its bootstrap, scripts and stylesheets); `undefined` when the build failed. */
-	pageAssets(): Promise<PageAssets | undefined>;
+	/**
+	 * What a page includes now (its bootstrap, scripts and stylesheets), its addresses below `prefix` (none by default);
+	 * `undefined` when the build failed.
+	 */
+	pageAssets(prefix?: string): Promise<PageAssets | undefined>;
 	/** The base bundle's hash now (what an outdated page compares); `undefined` when the build failed. */
 	base(): Promise<string | undefined>;
 	/**
@@ -136,9 +140,9 @@ export function webSurface<P extends Principal>(options: WebSurfaceOptions, cont
 		},
 		close: () => building.close(),
 		file: (path, accepts) => building.file(path, accepts),
-		pageAssets: async () => {
+		pageAssets: async (prefix = "") => {
 			const parts = await building.parts();
-			return parts === undefined ? undefined : pageAssets(parts.base, parts.published);
+			return parts === undefined ? undefined : pageAssets(parts.base, parts.published, prefix);
 		},
 		base: async () => (await building.parts())?.base.hash,
 		pagePosition: (url, line, column, fn) => building.pagePosition(url, line, column, fn),
@@ -176,7 +180,10 @@ function webRoutes(options: WebRoutesOptions, building: SurfaceBuild): Record<st
 			handler: async (request) => {
 				const parts = await building.parts();
 				if (parts === undefined) return { kind: "error", status: 503 };
-				return { kind: "html", body: await options.page(request, pageAssets(parts.base, parts.published)) };
+				return {
+					kind: "html",
+					body: await options.page(request, pageAssets(parts.base, parts.published, request.prefix)),
+				};
 			},
 		};
 	}
@@ -185,9 +192,9 @@ function webRoutes(options: WebRoutesOptions, building: SurfaceBuild): Record<st
 
 /**
  * What the page includes now: the bootstrap, the base script and its shared chunks, the current combined file, the
- * stylesheets.
+ * stylesheets, each address below `prefix`.
  */
-function pageAssets(base: BaseBundle, published: { readonly set: ScriptSet }): PageAssets {
+function pageAssets(base: BaseBundle, published: { readonly set: ScriptSet }, prefix: string): PageAssets {
 	const { set } = published;
 	const styles = [
 		...(base.style === undefined ? [] : [base.style]),
@@ -195,10 +202,10 @@ function pageAssets(base: BaseBundle, published: { readonly set: ScriptSet }): P
 	];
 	return {
 		bootstrap: pageBootstrap(base.hash, set),
-		script: base.script,
-		preload: base.preload,
-		plugins: set.combined,
-		styles,
+		script: prefix + base.script,
+		preload: base.preload.map((path) => prefix + path),
+		plugins: prefix + set.combined,
+		styles: styles.map((path) => prefix + path),
 	};
 }
 

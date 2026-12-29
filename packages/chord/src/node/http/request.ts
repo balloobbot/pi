@@ -3,7 +3,7 @@
 // too large 413) and `body(limit?)`, an async iterable of chunks.
 
 import type { JsonValue } from "../../json.ts";
-import type { Provenance } from "./admission.ts";
+import type { Admitted, Provenance } from "./admission.ts";
 import type { Incoming } from "./incoming.ts";
 
 /** A request as routes see it, once admitted: `origin` and `provenance` come only from admission. */
@@ -25,6 +25,12 @@ export interface HttpRequest {
 	 * with a CSP of its own names it in `frame-ancestors`, as the default headers do.
 	 */
 	readonly framer: string | undefined;
+	/**
+	 * The path the browser sees before every path of this app (`/apps/pi`), which its relay took off; `""` without one.
+	 * `path` never has it. An address written for the browser (a link, a script's `fetch`) starts with it; a `redirect`
+	 * to a path gets it.
+	 */
+	readonly prefix: string;
 	/** The server's script nonce: a page's inline scripts carry it (`<script nonce="…">`), the CSP allows them. */
 	readonly nonce: string;
 	/**
@@ -63,6 +69,7 @@ export class WebRequest implements HttpRequest {
 	readonly origin: string;
 	readonly provenance: Provenance;
 	readonly framer: string | undefined;
+	readonly prefix: string;
 	readonly nonce: string;
 	readonly remoteAddress: string | undefined;
 	readonly #incoming: Incoming;
@@ -74,7 +81,7 @@ export class WebRequest implements HttpRequest {
 
 	constructor(
 		incoming: Incoming,
-		admitted: { readonly origin: string; readonly provenance: Provenance; readonly framer: string | undefined },
+		admitted: Pick<Admitted, "origin" | "provenance" | "framer" | "prefix">,
 		nonce: string,
 		remoteAddress: string | undefined,
 	) {
@@ -86,6 +93,7 @@ export class WebRequest implements HttpRequest {
 		this.origin = admitted.origin;
 		this.provenance = admitted.provenance;
 		this.framer = admitted.framer;
+		this.prefix = admitted.prefix;
 		this.nonce = nonce;
 		this.remoteAddress = remoteAddress;
 		this.#incoming = incoming;

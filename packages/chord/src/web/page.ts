@@ -30,6 +30,11 @@ import { followThemes } from "./themes.ts";
 export type PageOptions<P extends Principal> = {
 	/** Opens the page's socket to the server's links endpoint (`/chord`). */
 	readonly connect: () => WebSocketLike;
+	/**
+	 * The path the browser sees before every path of the app (the page's `HttpRequest.prefix`): the scripts, the
+	 * stylesheets and the base hash load below it. None by default.
+	 */
+	readonly prefix?: string;
 	/** The limits per part of what arrives from the server (default: an untrusted link's, 16 MiB on the wire). */
 	readonly limits?: PartLimits;
 	/** The modules the web plugins import, by specifier: the app's API modules for the web kind, React, ... */
@@ -71,7 +76,8 @@ export async function startPage<P extends Principal>(options: PageOptions<P>): P
 	// Written by the page's inline bootstrap (the server's `PageAssets.bootstrap`).
 	const bootstrap = (globalThis as { readonly chordPage?: PageBootstrap }).chordPage;
 	if (bootstrap === undefined) throw new Error("startPage: the page has no Chord bootstrap (PageAssets.bootstrap)");
-	const scripts = new PageScripts();
+	const { prefix = "" } = options;
+	const scripts = new PageScripts(prefix);
 	// From here on `PageStyles` follows the stylesheets' loads itself.
 	document.removeEventListener("load", bootstrap.watching, true);
 	document.removeEventListener("error", bootstrap.watching, true);
@@ -104,11 +110,11 @@ export async function startPage<P extends Principal>(options: PageOptions<P>): P
 		},
 		...(options.limits === undefined ? {} : { limits: options.limits }),
 		fetchScript: (entry) => scripts.fetch(entry),
-		serverBase,
+		serverBase: () => serverBase(prefix),
 		outdated: () => location.reload(),
 		...(options.canRetry === undefined ? {} : { canRetry: options.canRetry }),
 		...(options.onConnection === undefined ? {} : { onConnection: options.onConnection }),
-		styles: new PageStyles(bootstrap.styles, bootstrap.links, onError),
+		styles: new PageStyles(prefix, bootstrap.styles, bootstrap.links, onError),
 		environment: pageEnvironment(),
 		...(telemetry === undefined ? {} : { telemetry }),
 		...(options.follow === false ? { follow: false } : {}),
@@ -135,10 +141,10 @@ function sendEvery(sender: TelemetrySender): void {
 	});
 }
 
-/** The server's current base bundle hash (`undefined` when it cannot be asked: offline, restarting). */
-async function serverBase(): Promise<string | undefined> {
+/** The hash of the current base bundle of the server below `prefix` (`undefined` when it cannot be asked: offline, restarting). */
+async function serverBase(prefix: string): Promise<string | undefined> {
 	try {
-		const response = await fetch(`${PREFIX}base`, { cache: "no-store", credentials: "same-origin" });
+		const response = await fetch(`${prefix}${PREFIX}base`, { cache: "no-store", credentials: "same-origin" });
 		return response.ok ? ((await response.json()) as string) : undefined;
 	} catch {
 		return undefined;

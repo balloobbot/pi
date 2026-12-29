@@ -112,13 +112,37 @@ describe("the base bundle and the page", () => {
 			/<script defer src="\/_chord\/web\/plugins\.[0-9a-f]{16}\.js"><\/script>\n<script type="module" src="\/_chord\/web\/base\.[0-9a-f]{16}\.js"><\/script>/,
 		);
 		const base = (await send(port, "GET", `/_chord/web/base.${app.web!.base}.js`, { headers })).body.toString();
-		const lazy = /import\("(\/_chord\/web\/lazy\/lazy\.[A-Z0-9]+\.js)"\)/.exec(base)![1]!;
+		const lazy = `/_chord/web/${/import\("\.\/(lazy\/lazy\.[A-Z0-9]+\.js)"\)/.exec(base)![1]}`;
 		for (const url of [shared, lazy]) {
 			const file = await send(port, "GET", url, { headers });
 			expect(file.status).toBe(200);
 			expect(file.headers["content-type"]).toBe("text/javascript; charset=utf-8");
 			expect(file.headers["cache-control"]).toBe("private, max-age=31536000, immutable");
 		}
+		await app.close(context);
+	});
+
+	it("writes every address below the path prefix a relay names, and the policy's script path", async () => {
+		const relay = {
+			"server.ts": [
+				'import { defineFacet } from "@test/app/v1";',
+				'import { Http } from "@test/app/v1/server";',
+				"export default defineFacet((_host, self) => {",
+				'	self.contribute(Http, { relays: [{ name: "proxy", verify: () => ({ origin: "https://home.example", prefix: "/pi/1" }) }] });',
+				"});",
+			].join("\n"),
+		};
+		const { app, port } = await webApp({ plugins: { notes: WEB_PLUGIN, relay } });
+		const answer = await send(port, "GET", "/", { headers: { ...headers, "x-forwarded-for": "203.0.113.9" } });
+		const urls = urlsOf(answer.body.toString());
+		expect(urls).toHaveLength(4);
+		for (const url of urls) expect(url).toMatch(/^\/pi\/1\/_chord\/web\//);
+		expect(String(answer.headers["content-security-policy"])).toContain(
+			"script-src https://home.example/pi/1/_chord/web/ 'nonce-",
+		);
+		// The same server's own origin has none.
+		for (const url of urlsOf((await send(port, "GET", "/", { headers })).body.toString()))
+			expect(url).toMatch(/^\/_chord\/web\//);
 		await app.close(context);
 	});
 
@@ -338,7 +362,9 @@ describe("a rollout publishes only what changed (ERNDL-1064)", () => {
 		const scripts = await app.host.get(WebScripts, {}, context);
 		const icon = async () => {
 			const style = (await send(port, "GET", setOf(scripts).plugins[0]!.css!)).body.toString();
-			return (await send(port, "GET", /\/_chord\/web\/assets\/icon-[A-Z0-9]+\.svg/.exec(style)![0])).body.toString();
+			return (
+				await send(port, "GET", `/_chord/web/${/\.\.\/(assets\/icon-[A-Z0-9]+\.svg)/.exec(style)![1]}`)
+			).body.toString();
 		};
 		expect(await icon()).toBe("<svg>one</svg>");
 		await edit(app, root, { "icon.svg": "<svg>two</svg>" });

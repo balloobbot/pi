@@ -35,7 +35,7 @@ describe("the bootstrap's scripts", () => {
 	it("are taken out once, after registration moved to the page; the bootstrap keeps no function", async () => {
 		const bootstrap = bootstrapOf([]);
 		const queued = register("@test/a");
-		new PageScripts();
+		new PageScripts("");
 		const taken = takeQueued(bootstrap);
 		expect(taken.map(({ plugin, digest }) => `${plugin} ${digest}`)).toEqual(["@test/a d1"]);
 		expect(bootstrap.queued).toEqual([]);
