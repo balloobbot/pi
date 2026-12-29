@@ -8,7 +8,7 @@ import { REMEMBERED_THEME } from "./remembered-theme.ts";
 
 /**
  * The browser's bar colour per theme: the `pi` brand's canvas, as the page head's `theme-color` tags give it per
- * device scheme (the base's `INSTALLABLE_HEAD`).
+ * device scheme (the base's `installableHead`).
  */
 export const THEME_COLORS = { light: "#fcfcfc", dark: "#1b1b1b" } as const;
 

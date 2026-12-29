@@ -28,6 +28,7 @@ import {
 	LinkIcon,
 	ManageDialog,
 	PersonAddIcon,
+	pageUrl,
 	type Target,
 	useAction,
 	useCommand,
@@ -110,7 +111,7 @@ export function TargetCommandsView({ target }: { readonly target: Target }) {
 										},
 										ctx,
 									);
-									await navigator.clipboard.writeText(new URL(link.url, location.origin).href);
+									await navigator.clipboard.writeText(new URL(pageUrl(link.url), location.origin).href);
 								})
 							}
 						/>

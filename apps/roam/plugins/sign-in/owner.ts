@@ -47,7 +47,7 @@ export function serveOwner(host: FacetHost<PiRoamPrincipal>): void {
 			routes: {
 				"GET /": async (request) => ({
 					kind: "html",
-					body: linkPage(asRequested(OWNER_PATH, request.path), request.nonce),
+					body: linkPage(asRequested(OWNER_PATH, request.path), request),
 				}),
 				"GET /link.css": linkStylesheet,
 				"POST /": async (request, ctx) => {
@@ -70,7 +70,9 @@ export function serveOwner(host: FacetHost<PiRoamPrincipal>): void {
 						},
 						ctx,
 					);
-					return done.kind === "signed-in" ? linkAnswer("/", done.issued.token) : { kind: "error", status: 403 };
+					return done.kind === "signed-in"
+						? linkAnswer(request, "/", done.issued.token)
+						: { kind: "error", status: 403 };
 				},
 			},
 		});

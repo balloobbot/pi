@@ -73,6 +73,7 @@ async function page(
 		},
 		"@earendil-works/chord/react": { HostProvider: "HostProvider", useHost: () => ({}) },
 		"../api/v1/web/route.ts": { startPageHistory: () => {} },
+		"../api/v1/web/page-prefix.ts": { PAGE_PREFIX: "", pageUrl: (path: string) => path },
 		"@earendil-works/elanor-react": { CSPProvider: "CSPProvider" },
 		"@earendil-works/elanor-markdown/react": { MarkdownEnginesProvider: "MarkdownEnginesProvider" },
 		"./engines.ts": { pageEngines: () => ({}) },

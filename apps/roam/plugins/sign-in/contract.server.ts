@@ -211,7 +211,7 @@ export type RelayedIdentity =
 /**
  * One relay's identities: the relay (Chord's provenance name of the requests it verified), the name of its sign-in
  * route (`/_pi-roam/sign-in/<route>/`, where a page signs in the person behind its request), the path on the request's
- * origin a page signed out goes to (`leave`), who stands behind a request it verified (`undefined`: no one), and
+ * origin, below its prefix, a page signed out goes to (`leave`), who stands behind a request it verified (`undefined`: no one), and
  * `joined`, told once an invite was redeemed for a joining identity it named, before the answer goes: the relay may
  * hold the answer until its own side caught up (it bounds the wait itself and reports its own failures).
  */

@@ -442,7 +442,7 @@ const MUTATIONS: readonly Mutation[] = [
 	{
 		rule: "closing the modal route goes back to the page below it, so Forward opens it again",
 		file: "src/api/v1/web/page-history.ts",
-		find: "if (below !== undefined && sameAddress(new URL(to.url, below.url), below.url))",
+		find: "if (below !== undefined && sameAddress(new URL(pageUrl(to.url), below.url), below.url))",
 		replace: 'if (below !== undefined && to.url === "")',
 		tests: ["test/page-history.test.ts"],
 		fails: "back, nothing written",
@@ -1622,7 +1622,7 @@ const MUTATIONS: readonly Mutation[] = [
 	{
 		rule: "ERNDL-1599: the page's head names the manifest",
 		file: "src/installable.ts",
-		find: '\t\'<link rel="manifest" href="/manifest.webmanifest?v=3">\',\n',
+		find: '\t\t...(prefix === "" ? [\'<link rel="manifest" href="/manifest.webmanifest?v=3">\'] : []),\n',
 		replace: "",
 		tests: ["test/installable.test.ts"],
 		fails: '<link rel="manifest" href="/manifest.webmanifest?v=3">',

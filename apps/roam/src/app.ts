@@ -154,3 +154,17 @@ export const SIGNED_IN_PATH = `${BASE_PREFIX}signed-in`;
  * answer arrives over HTTP while that sign-in's links close.
  */
 export const SIGN_OUT_PATH = `${BASE_PREFIX}sign-out`;
+
+/**
+ * The name of the `<meta>` in which a document the server writes says its request's path prefix (`HttpRequest.prefix`),
+ * for the document's scripts; a document without one is at the root of its origin.
+ */
+export const PREFIX_META = "pi-prefix";
+
+/**
+ * The head's tags for a document answering a request below `prefix`, before its first script: none without a prefix.
+ * Admission let only unreserved URL characters and `/` into it, so it needs no escape.
+ */
+export function prefixTags(prefix: string): readonly string[] {
+	return prefix === "" ? [] : [`<meta name="${PREFIX_META}" content="${prefix}">`];
+}

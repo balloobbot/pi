@@ -97,6 +97,7 @@ import {
 	INVITE_PATH,
 	KINDS,
 	type PiRoamPrincipal,
+	prefixTags,
 	SERVER,
 	SIGN_IN_STORAGE,
 	SIGNED_IN_PATH,
@@ -125,7 +126,7 @@ import {
 } from "./files.ts";
 import { HOST_PACKAGES } from "./host-packages.ts";
 import { CHECKOUT, PLUGIN_API, PLUGIN_HOSTS, ROOT, WEB_ENTRY } from "./install.ts";
-import { A_DAY, INSTALLABLE_CSP, INSTALLABLE_HEAD, installableFiles } from "./installable.ts";
+import { A_DAY, INSTALLABLE_CSP, installableFiles, installableHead } from "./installable.ts";
 import { SignInLinks } from "./links.ts";
 import type { ListenHost } from "./listen-hosts.ts";
 import { channelName, type ServerAnswer, type ServerStatus, serverSocket, takeSocket } from "./local-socket.ts";
@@ -606,7 +607,7 @@ export async function startServer(options: ServerOptions, context: Context): Pro
 				memo: options.memo,
 				entry: WEB_ENTRY,
 				paths: ["/", "/*"],
-				page: async (request, assets) => pageHtml(request.nonce, assets, (await pageHeadScripts.promise).value),
+				page: async (request, assets) => pageHtml(request, assets, (await pageHeadScripts.promise).value),
 				// The page, its scripts and assets load signed out: a navigation or a `<script src>` carries no token.
 				// Page code and plugin names are no secret; every piece of data flows over the authenticated link only.
 				public: true,
@@ -1287,12 +1288,12 @@ export function admitRoute(principal: PiRoamPrincipal, address: Address<typeof S
 }
 
 /**
- * The page: the plugins' head scripts and the head's read of its sign-in (`head`, the body `PageHeadScripts` composed,
- * inline with the response's nonce; first, before any link), the installable
+ * The page, its addresses below the request's `prefix` (which its head names first): the plugins' head scripts and the head's read of its sign-in (`head`, the body `PageHeadScripts` composed,
+ * inline with the response's nonce; before any link), the installable
  * app's tags (its manifest, icons and colours: `installable.ts`), its fonts and the brand's tokens as stable files
  * (`pageAssets`), then the surface's bootstrap, stylesheets and scripts, and the root the page's entry renders into.
  */
-function pageHtml(nonce: string, assets: PageAssets, head: string): string {
+function pageHtml({ nonce, prefix }: HttpRequest, assets: PageAssets, head: string): string {
 	return [
 		"<!doctype html>",
 		'<html lang="en">',
@@ -1300,9 +1301,10 @@ function pageHtml(nonce: string, assets: PageAssets, head: string): string {
 		'<meta charset="utf-8">',
 		'<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">',
 		"<title>Pi Roam</title>",
+		...prefixTags(prefix),
 		`<script nonce="${nonce}">${head}</script>`,
-		...INSTALLABLE_HEAD,
-		...PAGE_STYLESHEETS.map((href) => `<link rel="stylesheet" href="${href}">`),
+		...installableHead(prefix),
+		...PAGE_STYLESHEETS.map((href) => `<link rel="stylesheet" href="${prefix}${href}">`),
 		pageScripts(assets, nonce),
 		"</head>",
 		'<body><div id="root"></div></body>',

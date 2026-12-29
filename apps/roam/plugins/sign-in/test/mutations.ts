@@ -83,7 +83,7 @@ const MUTATIONS: readonly Mutation[] = [
 	{
 		rule: "signing out through a relay with identities names where the page leaves to",
 		file: `${S}/sign-out.ts`,
-		find: 'if (relayed.kind === "relayed") return { kind: "json", value: { leave: relayed.source.leave } };',
+		find: 'if (relayed.kind === "relayed")\n\t\t\t\t\t\t\treturn { kind: "json", value: { leave: request.prefix + relayed.source.leave } };',
 		replace: "",
 		tests: [`${S}/test/relayed.test.ts`],
 		fails: "204 !== 200",

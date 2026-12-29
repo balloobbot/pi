@@ -18,6 +18,7 @@ import { VIEW_ID_PATTERN } from "../index.ts";
 import type { GroupId, ModalRouteId, PersonId, ThingId, ViewId, WorkspaceId } from "../shared/ids.ts";
 import { isTextField } from "./key-dispatch.ts";
 import { type HistoryWindow, historyOf } from "./page-history.ts";
+import { pageAddress } from "./page-prefix.ts";
 import { sheetsOf } from "./sheet.ts";
 
 /**
@@ -167,10 +168,12 @@ export function useAddress(): string {
 }
 
 /**
- * The address the page is at: its path and query, the modal route among them (the page's one reader of `location`'s).
+ * The address the page is at: its path below the page's prefix and its query, the modal route among them (the page's
+ * one reader of `location`'s).
  */
 export function currentAddress(): string {
-	return location.pathname + location.search;
+	// The server wrote the page for its prefix, so the document is below it.
+	return pageAddress(location.pathname + location.search)!;
 }
 
 /** The page's part of the address the page is at. */

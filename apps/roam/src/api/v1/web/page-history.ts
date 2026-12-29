@@ -19,10 +19,12 @@
 //
 // `pushState` and `replaceState` fire the Navigation API's events synchronously, so callbacks are collected and called
 // once the outermost operation has written all its state, also when it threw: a callback starts from a coherent state.
-// Each is called on its own (a throw is reported). The owner takes the window it works on, so tests give it a recorded
+// Each is called on its own (a throw is reported). Moves name the Pi's own addresses, the history's entries the
+// browser's: the owner puts the page's prefix on what it writes and takes it off what it reads. The owner takes the window it works on, so tests give it a recorded
 // one. Browser only.
 
 import { BACKGROUND_CONTEXT, reportError } from "../index.ts";
+import { pageAddress, pageUrl } from "./page-prefix.ts";
 
 /** What the owner uses of the page's Navigation API. */
 export type HistoryNavigation = {
@@ -165,7 +167,7 @@ export class PageHistory {
 		const current = this.#window.navigation.currentEntry?.url;
 		if (current === null || current === undefined) return false;
 		const here = new URL(current, "http://page");
-		return sameAddress(new URL(url, here), here);
+		return sameAddress(new URL(pageUrl(url), here), here);
 	}
 
 	/**
@@ -242,7 +244,7 @@ export class PageHistory {
 				const to = move.to(this.#here(), history.state);
 				if (to === undefined) return;
 				const below = this.#entryBelow();
-				if (below !== undefined && sameAddress(new URL(to.url, below.url), below.url))
+				if (below !== undefined && sameAddress(new URL(pageUrl(to.url), below.url), below.url))
 					this.#make({ kind: "traverse", key: below.key });
 				else this.#replace(to.url, to.state);
 				return;
@@ -255,7 +257,7 @@ export class PageHistory {
 			case "push": {
 				const state = move.state(history.state);
 				try {
-					history.pushState(state, "", move.url);
+					history.pushState(state, "", move.url === undefined ? undefined : pageUrl(move.url));
 				} catch (error) {
 					if (move.told !== undefined) this.later(move.told.notMade);
 					refused(error);
@@ -292,7 +294,7 @@ export class PageHistory {
 	#replace(url: string, state: object): void {
 		const below = this.#below(url);
 		try {
-			this.#window.history.replaceState(state, "", url);
+			this.#window.history.replaceState(state, "", pageUrl(url));
 		} catch (error) {
 			refused(error);
 			return;
@@ -308,8 +310,10 @@ export class PageHistory {
 	#below(url: string): string | undefined {
 		const below = this.#entryBelow();
 		if (below === undefined) return undefined;
-		const to = new URL(url, below.url);
-		return !sameAddress(to, new URL(this.#here(), below.url)) && sameAddress(to, below.url) ? below.key : undefined;
+		const to = new URL(pageUrl(url), below.url);
+		return !sameAddress(to, new URL(pageUrl(this.#here()), below.url)) && sameAddress(to, below.url)
+			? below.key
+			: undefined;
 	}
 
 	/**
@@ -325,12 +329,12 @@ export class PageHistory {
 		return { key: below.key, url: new URL(below.url, new URL(current.url, "http://page")) };
 	}
 
-	/** The current entry's address: its path and query (none before the page has an entry: `""`). */
+	/** The current entry's address: its path below the page's prefix and its query (`""` before the page has an entry). */
 	#here(): string {
 		const url = this.#window.navigation.currentEntry?.url;
 		if (url === null || url === undefined) return "";
 		const here = new URL(url, "http://page");
-		return here.pathname + here.search;
+		return pageAddress(here.pathname + here.search) ?? "";
 	}
 
 	/**

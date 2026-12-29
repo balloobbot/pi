@@ -253,6 +253,7 @@ export { type Hold, type PreHold, useHeld, useHeldEach, usePreHold } from "./web
 export { LinkBase, useLinkHref } from "./web/links.ts";
 export { namedContext } from "./web/named.ts";
 export { ContextMenu, Menu, Popover, type PopupRootProps } from "./web/overlay-wrappers.ts";
+export { pageAddress, pageUrl } from "./web/page-prefix.ts";
 export {
 	type PageSlot,
 	type PageSlotOptions,

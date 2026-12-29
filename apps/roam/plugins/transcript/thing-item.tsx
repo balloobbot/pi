@@ -13,6 +13,7 @@ import {
 	locatedThing,
 	navigate,
 	OpenInFullIcon,
+	pageAddress,
 	useHeld,
 	useKindIcon,
 	useLinks,
@@ -158,7 +159,7 @@ function Line({
 								aria-label={label}
 								data-things-shown-open=""
 								hierarchy="tertiary"
-								onClick={href === undefined ? open : () => navigate(href)}
+								onClick={href === undefined ? open : () => navigate(pageAddress(href) ?? href)}
 							>
 								<OpenInFullIcon />
 							</IconButton>

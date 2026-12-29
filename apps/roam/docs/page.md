@@ -964,7 +964,7 @@ The base does all of it; a plugin does nothing for it.
 | What | Where |
 | --- | --- |
 | the manifest, the Pi mark's icons, the service worker | `src/web/public/`, served to anyone by `src/installable.ts` (a home screen fetches them without the page's sign-in) |
-| the head's manifest, icons and bar colours | `INSTALLABLE_HEAD`, in `pageHtml` (`src/server.ts`) |
+| the head's manifest, icons and bar colours | `installableHead`, in `pageHtml` (`src/server.ts`) |
 | the CSP letting the page load the manifest and register the worker | `INSTALLABLE_CSP` (`manifest-src`, `worker-src`), the base's page facet |
 | the registration | `src/web/page.tsx` |
 
@@ -984,6 +984,26 @@ chunk the page never loaded online is not there offline. A changed worker reache
 browser with the next page (`/sw.js` is `no-cache`); a new base reaches it through the page's check of the base
 hash, which reloads it. Behind a proxy that asks for credentials, let the installable files through: Chrome fetches the
 manifest without them, and iOS fetches the touch icon on its own.
+
+## Below a path prefix
+
+A proxy may serve the page below a path and take that path off each request (Home Assistant's ingress:
+`/api/hassio_ingress/<token>/`). The relay that verifies the proxy's requests names the path (`verify` answers `prefix`,
+`/v1/server`'s `Http`), and the server writes it in the page's head (`<meta name="pi-prefix">`). Two rules follow:
+
+- **On the page, an address is the Pi's own** (`/w/<id>`, `/x/<plugin>/…`), also below a prefix: the router, `navigate`
+  and every address a call answers. Only one that goes to the browser is converted: `pageUrl(path)` (`/v1/web`) for a
+  `fetch`, a `WebSocket`, an `src`, an asset's import or a link to a route. `useLinkHref()`, `useLinks()` and
+  `useModalRouteHref()` convert already. `pageAddress(path)` is the inverse, for an address read from the browser
+  (`location`, a link's `href`).
+- **On the server, a route gets its path without the prefix**, and `request.prefix` has it (`""` without one). A redirect
+  to a path of the Pi goes below it by itself. Any other address a route writes for the browser is
+  `request.prefix + path`. An HTML document with a script that uses `/v1/web` has `prefixTags(request.prefix)`
+  (`/v1/server`) in its head, before its first script.
+
+The page is not installable below a prefix and doesn't start offline: its origin is another app's, so it names no
+manifest and registers no worker. The page's storage is the origin's too: two Pis below two prefixes of one origin share
+one sign-in token's place.
 
 ## Back and history
 

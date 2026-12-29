@@ -15,7 +15,7 @@
 
 import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { reportError } from "@earendil-works/pi-roam/v1";
-import { type Access, ErrorLine, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { type Access, ErrorLine, pageUrl, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { bridgeMessage, withinSend } from "./bridge-message.ts";
 import {
@@ -94,7 +94,10 @@ export function FramedWidget({ workspace, widget, read, state, present, version,
 		let current = true;
 		void run((ctx) => request.read.frame({ version: request.version }, ctx)).then((answer) => {
 			if (!current) return;
-			setLoaded({ request, answer: answer.kind === "done" ? { kind: "url", url: answer.value.url } : answer });
+			setLoaded({
+				request,
+				answer: answer.kind === "done" ? { kind: "url", url: pageUrl(answer.value.url) } : answer,
+			});
 		});
 		return () => {
 			current = false;

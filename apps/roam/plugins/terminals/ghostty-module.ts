@@ -1,6 +1,7 @@
 // libghostty-vt on the page: its wasm instantiated once, when a terminal first shows, shared by every terminal view.
 // Its URL comes from the asset import, so nothing loads with the plugin's script.
 
+import { pageUrl } from "@earendil-works/pi-roam/v1/web";
 import { Ghostty } from "./ghostty.ts";
 import wasm from "./vendor/ghostty/ghostty-vt.wasm?url";
 
@@ -11,7 +12,7 @@ const loaded = new WeakMap<Window, Promise<Ghostty>>();
 export function ghosttyOf(page: Window): Promise<Ghostty> {
 	let module = loaded.get(page);
 	if (module === undefined) {
-		module = fetch(wasm)
+		module = fetch(pageUrl(wasm))
 			.then((response) => {
 				if (!response.ok) throw new Error(`terminals: libghostty-vt answered ${response.status}`);
 				return response.arrayBuffer();

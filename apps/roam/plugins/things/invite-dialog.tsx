@@ -31,6 +31,7 @@ import {
 	InputRow,
 	locatedThing,
 	PickRow,
+	pageUrl,
 	RowList,
 	RowNote,
 	SheetFrame,
@@ -292,7 +293,7 @@ function GroupLine({
  */
 export function LinkToCopy({ url, autoFocus = false }: { readonly url: string; readonly autoFocus?: boolean }) {
 	const { t } = useMessages(page);
-	const absolute = new URL(url, location.origin);
+	const absolute = new URL(pageUrl(url), location.origin);
 	const local = !URL.canParse(url) && isLoopback(absolute);
 	return (
 		<Stack align="center" className={styles.link} data-things-link-to-copy="" gap="small">

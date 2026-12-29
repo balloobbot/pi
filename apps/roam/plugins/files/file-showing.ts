@@ -6,7 +6,7 @@
 // file gone since) never navigates Pi away.
 
 import type { Context } from "@earendil-works/pi-roam/v1";
-import { useAction, useRegistry } from "@earendil-works/pi-roam/v1/web";
+import { pageUrl, useAction, useRegistry } from "@earendil-works/pi-roam/v1/web";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FileEntry } from "./contract.ts";
 import { type FileViewer, FileViewers, type ViewedFile, type ViewerStatus } from "./contract.web.ts";
@@ -86,7 +86,7 @@ export function useFileShowing(files: FilesAccess, entry: FileEntry): FileShowin
 			if (!showsNow.current) return;
 			// A download link: the browser saves the answer and the page stays, whatever the address answers.
 			const link = document.createElement("a");
-			link.href = url;
+			link.href = pageUrl(url);
 			link.download = entry.name;
 			link.click();
 		});
@@ -124,7 +124,7 @@ function viewedFile(files: FilesAccess, entry: FileEntry): ViewedFile {
 			const content = await files.read({ path }, ctx);
 			return content.kind === "text" ? content.text : undefined;
 		},
-		url: async (lasts, ctx) => (await files.download({ path, lasts }, ctx)).url,
-		page: async (ctx) => (await files.page({ path }, ctx)).url,
+		url: async (lasts, ctx) => pageUrl((await files.download({ path, lasts }, ctx)).url),
+		page: async (ctx) => pageUrl((await files.page({ path }, ctx)).url),
 	};
 }

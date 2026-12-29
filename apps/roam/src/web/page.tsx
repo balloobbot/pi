@@ -35,6 +35,7 @@ import * as ReactDomClient from "react-dom/client";
 import { setReportSink } from "../api/v1/shared/report-sink.ts";
 import { CodeTokenizerContext } from "../api/v1/web/code-colors.ts";
 import { PageCommandScope } from "../api/v1/web/command-scope.ts";
+import { PAGE_PREFIX, pageUrl } from "../api/v1/web/page-prefix.ts";
 import { RemountAtApplies } from "../api/v1/web/remount.ts";
 import { resetFocusOnRemount, startPageHistory } from "../api/v1/web/route.ts";
 import {
@@ -128,7 +129,7 @@ function refused(token: string): void {
  * loads again without it); a server that doesn't answer is retried.
  */
 async function stillSignedIn(token: string): Promise<boolean> {
-	const response = await fetch(SIGNED_IN_PATH, { headers: { Authorization: `Bearer ${token}` } }).catch(
+	const response = await fetch(pageUrl(SIGNED_IN_PATH), { headers: { Authorization: `Bearer ${token}` } }).catch(
 		() => undefined,
 	);
 	if (response?.status !== 401) return true;
@@ -160,8 +161,10 @@ if (!("navigation" in window)) {
 	// screens), through `/v1/web`, the plugins' copy of the base's modules.
 	startPageHistory();
 	// The app starts without the network once opened (`public/sw.js`: the page and its code, no data). A browser or host
-	// without service workers (an insecure origin, an app's web view) runs the page as before: a feature check.
-	if ("serviceWorker" in navigator) void navigator.serviceWorker.register("/sw.js").catch(() => {});
+	// without service workers (an insecure origin, an app's web view) runs the page as before: a feature check. None below
+	// a prefix: the worker's paths are the root's, and the origin is another app's, which has its own.
+	if (PAGE_PREFIX === "" && "serviceWorker" in navigator)
+		void navigator.serviceWorker.register("/sw.js").catch(() => {});
 	// This document's sign-in for its life (an earlier document of the tab may have left another).
 	if (signedOut) {
 		sessionStorage.removeItem(PAGE_SIGN_IN_STORAGE);
@@ -187,7 +190,11 @@ function start(token: string): void {
 	});
 	void startPage<PiRoamPrincipal>({
 		connect: () =>
-			new WebSocket(`${location.origin.replace(/^http/, "ws")}/chord`, [LINK_PROTOCOL, `${TOKEN_PROTOCOL}${token}`]),
+			new WebSocket(`${location.origin.replace(/^http/, "ws")}${pageUrl("/chord")}`, [
+				LINK_PROTOCOL,
+				`${TOKEN_PROTOCOL}${token}`,
+			]),
+		prefix: PAGE_PREFIX,
 		canRetry: () => stillSignedIn(token),
 		// Exactly the web kind's host packages (`KINDS.web`: `web-modules.ts`).
 		modules: WEB_MODULES,

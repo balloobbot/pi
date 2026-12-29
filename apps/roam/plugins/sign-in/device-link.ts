@@ -24,7 +24,14 @@ import {
 	str,
 	union,
 } from "@earendil-works/pi-roam/v1";
-import { hashToken, matchesHash, newToken, People, PersonsRemoved } from "@earendil-works/pi-roam/v1/server";
+import {
+	type HttpRequest,
+	hashToken,
+	matchesHash,
+	newToken,
+	People,
+	PersonsRemoved,
+} from "@earendil-works/pi-roam/v1/server";
 import { asRequested } from "./base-routes.ts";
 import { browserLabel } from "./browser-label.ts";
 import { SIGN_IN_PREFIX, SignInFlow, SignInProviders } from "./contract.server.ts";
@@ -107,7 +114,7 @@ export function serveDeviceLinks(host: FacetHost<PiRoamPrincipal>): void {
 			routes: {
 				"GET /": async (request) => ({
 					kind: "html",
-					body: linkPage(asRequested(LINK_PATH, request.path), request.nonce),
+					body: linkPage(asRequested(LINK_PATH, request.path), request),
 				}),
 				"GET /link.css": linkStylesheet,
 				"POST /": async (request, ctx) => {
@@ -116,7 +123,7 @@ export function serveDeviceLinks(host: FacetHost<PiRoamPrincipal>): void {
 					if (typeof body?.token !== "string") return linkRefused(undefined);
 					const person = await (await ctx.get(DeviceLinks, {})).redeem(body.token, ctx);
 					if (person === null) return linkRefused(await signedInPerson(ctx));
-					return signIn(person, request.headers.get("user-agent"), ctx);
+					return signIn(person, request, ctx);
 				},
 			},
 		});
@@ -149,8 +156,8 @@ export function deviceLinkUrl(origin: string, token: string): string {
 	return `${origin}${LINK_PATH}#${token}`;
 }
 
-/** Signs person `person` in on the browser asking (its `User-Agent` `userAgent`), as the identity the link is theirs. */
-async function signIn(person: PersonId, userAgent: string | null, ctx: Ctx) {
+/** Signs person `person` in on the browser asking by `request`, as the identity the link is theirs. */
+async function signIn(person: PersonId, request: HttpRequest, ctx: Ctx) {
 	// A removal took the person since the link was made (their link went with them, unless this post read it first):
 	// no one to sign in.
 	const named = await (await ctx.get(People, {})).named({ person }, ctx);
@@ -163,12 +170,14 @@ async function signIn(person: PersonId, userAgent: string | null, ctx: Ctx) {
 			subject: person,
 			name: named.name,
 			makes: "none",
-			label: browserLabel(userAgent),
+			label: browserLabel(request.headers.get("user-agent")),
 			kind: "browser",
 		},
 		ctx,
 	);
-	return done.kind === "signed-in" ? linkAnswer("/", done.issued.token) : linkRefused(await signedInPerson(ctx));
+	return done.kind === "signed-in"
+		? linkAnswer(request, "/", done.issued.token)
+		: linkRefused(await signedInPerson(ctx));
 }
 
 /** A token's person and secret (`<person>.<secret>`; a secret has no dot), `undefined` for a text that is no token. */

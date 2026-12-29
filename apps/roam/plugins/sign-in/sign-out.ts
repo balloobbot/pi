@@ -38,7 +38,8 @@ export function serveSignOut(host: FacetHost<PiRoamPrincipal>): void {
 							ctx,
 						);
 						const relayed = relayedOf(relays.value, request);
-						if (relayed.kind === "relayed") return { kind: "json", value: { leave: relayed.source.leave } };
+						if (relayed.kind === "relayed")
+							return { kind: "json", value: { leave: request.prefix + relayed.source.leave } };
 						return { kind: "json", value: null, status: 204 };
 					},
 				},

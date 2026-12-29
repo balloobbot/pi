@@ -5,6 +5,7 @@
 // theirs.
 
 import { type Context, reportError, withAbortSignal } from "@earendil-works/pi-roam/v1";
+import { pageUrl } from "@earendil-works/pi-roam/v1/web";
 import type { FilesAccess } from "./machine-files.ts";
 
 /** Where a file goes: the machine's files as the person holds them, the folder and the name it lands as. */
@@ -61,7 +62,7 @@ export async function putFile(
 		request.onabort = () => (signal.aborted ? reject(signal.reason) : resolve(0));
 		signal.addEventListener("abort", () => request.abort(), { once: true });
 		try {
-			request.open("PUT", url);
+			request.open("PUT", pageUrl(url));
 			request.send(file);
 		} catch (error) {
 			// A request that couldn't be sent has no answer either; why is a bug's, for the log.

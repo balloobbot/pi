@@ -10,21 +10,24 @@
 // it lets nowhere else before a sign-in.
 
 import { type Ctx, type PersonId, type PiRoamPrincipal, SIGN_IN_STORAGE } from "@earendil-works/pi-roam/v1";
-import type { HttpResponse, HttpRoute } from "@earendil-works/pi-roam/v1/server";
-import { People, type RefusalReason } from "@earendil-works/pi-roam/v1/server";
+import type { HttpRequest, HttpResponse, HttpRoute } from "@earendil-works/pi-roam/v1/server";
+import { People, prefixTags, type RefusalReason } from "@earendil-works/pi-roam/v1/server";
 import { messages } from "./messages.ts";
 
 /** The page's storage key, as script text. */
 const STORAGE = JSON.stringify(SIGN_IN_STORAGE);
 
+/** What a link page takes of its request: its script's nonce, and the path prefix its addresses go below. */
+type Asked = Pick<HttpRequest, "nonce" | "prefix">;
+
 /**
- * The owner link's page at `path`: its script (the response's nonce) posts the fragment's token there, keeps the
+ * The owner link's page at `path`, asked by `request`: its script (the response's nonce) posts the fragment's token there, keeps the
  * sign-in token the answer brings and opens the place the answer names; a refusal says the link is used up, a request
  * that got no answer to read says to try again.
  */
-export function linkPage(path: string, nonce: string): string {
-	return page(nonce, PAGE_STYLESHEETS, "", [
-		...prelude(path),
+export function linkPage(path: string, request: Asked): string {
+	return page(request, PAGE_STYLESHEETS, "", [
+		...prelude(request.prefix + path),
 		`const done = (answer) => { if (answer?.token) localStorage.setItem(${STORAGE}, answer.token);`,
 		"  if (answer?.open) { location.replace(answer.open); return; }",
 		// No answer: the request failed (the network, the server), so the link may still be good.
@@ -41,7 +44,7 @@ export function linkPage(path: string, nonce: string): string {
  * again with the name typed, trimmed. A refusal (403 with its reason) is worded by its reason; any other failure says to
  * try again.
  */
-export function inviteLinkPage(path: string, nonce: string): string {
+export function inviteLinkPage(path: string, request: Asked): string {
 	const body = [
 		"<form id=join hidden>",
 		`<label for=name>${messages("yourName")}</label>`,
@@ -51,8 +54,8 @@ export function inviteLinkPage(path: string, nonce: string): string {
 		"</form>",
 	].join("\n");
 	const stylesheets = PAGE_STYLESHEETS.map((href) => `${path}${href.slice(1)}`);
-	return page(nonce, stylesheets, body, [
-		...prelude(path),
+	return page(request, stylesheets, body, [
+		...prelude(request.prefix + path),
 		...HELD_BRIDGE,
 		"const form = document.getElementById('join');",
 		"const name = document.getElementById('name');",
@@ -133,8 +136,12 @@ export const linkStylesheet: HttpRoute = async () => ({
 	headers: { "Cache-Control": "public, max-age=86400" },
 });
 
-/** The answer a redeemed link gets: the sign-in's token to keep (none for a browser signed in already), where to go. */
-export function linkAnswer(open: string, token?: string): HttpResponse {
+/**
+ * The answer a redeemed link's `request` gets: the sign-in's token to keep (none for a browser signed in already), and
+ * where to go, the Pi's address `address` below the request's prefix.
+ */
+export function linkAnswer(request: HttpRequest, address: string, token?: string): HttpResponse {
+	const open = request.prefix + address;
 	return { kind: "json", value: token === undefined ? { open } : { token, open } };
 }
 
@@ -178,23 +185,31 @@ const LINK_STYLESHEET = "link.css";
 /**
  * A link page: the status line, the lines for a browser still signed in (hidden: who it is, `<strong id=who>` filled
  * with the name as text; Pi's address for next time, `<a id=address>` filled with the page's own host) with the link
- * into Pi, then `body`, in a centred column; then `script` (its lines) with `nonce`; it links `stylesheets` before
- * `link.css`.
+ * into Pi, then `body`, in a centred column; then `script` (its lines) with `nonce`; it links `stylesheets` (the Pi's
+ * addresses, below `prefix`) before `link.css`.
  */
-function page(nonce: string, stylesheets: readonly string[], body: string, script: readonly string[]): string {
+function page(
+	{ nonce, prefix }: Asked,
+	stylesheets: readonly string[],
+	body: string,
+	script: readonly string[],
+): string {
 	return [
 		"<!doctype html>",
 		'<html lang="en">',
 		'<meta charset="utf-8">',
 		'<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">',
 		"<title>Pi Roam</title>",
-		...[...stylesheets, LINK_STYLESHEET].map((href) => `<link rel="stylesheet" href="${href}">`),
+		...prefixTags(prefix),
+		...[...stylesheets.map((path) => prefix + path), LINK_STYLESHEET].map(
+			(href) => `<link rel="stylesheet" href="${href}">`,
+		),
 		"<main>",
 		`<p id=status>${messages("signingIn")}</p>`,
 		"<div id=still hidden>",
 		`<p>${slotted(messages("stillSignedIn", SLOT), "<strong id=who></strong>")}</p>`,
-		`<p>${slotted(messages("nextTime", SLOT), '<a id=address href="/"></a>')}</p>`,
-		`<a id=open href="/">${messages("continueToPi")}</a>`,
+		`<p>${slotted(messages("nextTime", SLOT), `<a id=address href="${prefix}/"></a>`)}</p>`,
+		`<a id=open href="${prefix}/">${messages("continueToPi")}</a>`,
 		"</div>",
 		body,
 		"</main>",

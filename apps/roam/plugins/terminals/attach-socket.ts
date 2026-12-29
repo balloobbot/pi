@@ -18,7 +18,7 @@ import {
 	type SocketEvents,
 	withAbortSignal,
 } from "@earendil-works/pi-roam/v1";
-import type { Action } from "@earendil-works/pi-roam/v1/web";
+import { type Action, pageUrl } from "@earendil-works/pi-roam/v1/web";
 import {
 	ACK_BATCH,
 	ACK_DELAY_MS,
@@ -170,7 +170,7 @@ export class AttachSocket {
 				this.#events.onRefused(attached.value.error);
 				return end();
 			}
-			socket = new WebSocket(socketUrl(attached.value.url, location));
+			socket = new WebSocket(socketUrl(pageUrl(attached.value.url), location));
 			socket.binaryType = "arraybuffer";
 			socket.onopen = () => {
 				if (abort.signal.aborted) return;

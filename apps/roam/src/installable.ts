@@ -59,12 +59,20 @@ export async function installableFiles(): Promise<ReadonlyMap<string, PageAsset>
 /**
  * The page head's tags for the installable app: the manifest, the icons, the bar's colour by the system's scheme (the
  * `pi` brand's canvas, `--semantic-color-background-canvas`: graphite-10 light, graphite-880 dark), and its name on a
- * home screen.
+ * home screen; its addresses below the request's `prefix`. No manifest below one: the origin is another app's, and the
+ * manifest's own addresses are the root's.
  */
-export const INSTALLABLE_HEAD: readonly string[] = [
-	'<link rel="manifest" href="/manifest.webmanifest?v=3">',
-	'<link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">',
-	'<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">',
+export function installableHead(prefix: string): readonly string[] {
+	return [
+		...(prefix === "" ? ['<link rel="manifest" href="/manifest.webmanifest?v=3">'] : []),
+		`<link rel="icon" href="${prefix}/icons/favicon.svg" type="image/svg+xml">`,
+		`<link rel="apple-touch-icon" href="${prefix}/icons/apple-touch-icon.png">`,
+		...APP_META,
+	];
+}
+
+/** The page head's colours and its name on a home screen (see `installableHead`). */
+const APP_META: readonly string[] = [
 	'<meta name="color-scheme" content="light dark">',
 	'<meta name="theme-color" media="(prefers-color-scheme: light)" content="#fcfcfc">',
 	'<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1b1b1b">',

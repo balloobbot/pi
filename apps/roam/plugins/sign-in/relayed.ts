@@ -18,7 +18,13 @@ import {
 	type SignInId,
 	until,
 } from "@earendil-works/pi-roam/v1";
-import { type HttpRequest, type HttpResponse, People, RolePersons } from "@earendil-works/pi-roam/v1/server";
+import {
+	type HttpRequest,
+	type HttpResponse,
+	People,
+	prefixTags,
+	RolePersons,
+} from "@earendil-works/pi-roam/v1/server";
 import { browserLabel } from "./browser-label.ts";
 import {
 	RelayedIdentities,
@@ -97,7 +103,7 @@ function identityOf(source: RelayedIdentitySource, request: HttpRequest): Relaye
 function pageOf(source: RelayedIdentitySource, request: HttpRequest, at: string): HttpResponse {
 	return identityOf(source, request) === undefined
 		? { kind: "error", status: 403 }
-		: { kind: "html", body: page(at, request.nonce), headers: NO_STORE };
+		: { kind: "html", body: page(at, request), headers: NO_STORE };
 }
 
 /**
@@ -110,7 +116,7 @@ async function signIn(source: RelayedIdentitySource, request: HttpRequest, ctx: 
 	const label = browserLabel(request.headers.get("user-agent"));
 	const token =
 		identity.kind === "owner" ? await ownerSignIn(identity, label, ctx) : await identitySignIn(identity, label, ctx);
-	if (token !== undefined) return { kind: "json", value: { token, open: "/" }, headers: NO_STORE };
+	if (token !== undefined) return { kind: "json", value: { token, open: `${request.prefix}/` }, headers: NO_STORE };
 	const owner = await (await ctx.get(People, {})).owner({}, ctx);
 	return { kind: "json", status: 403, value: { refused: "no-access", owner: owner.name }, headers: NO_STORE };
 }
@@ -204,10 +210,11 @@ export const RELAYED_PAGE_CSP: Readonly<Record<string, readonly string[]>> = {
 /**
  * The route's page at `path` (centred in the page's colours, `STYLE`): "Signing in…" while its script (the response's
  * `nonce`) posts to the route, keeps the token the answer brings and opens the held route directly, saving a page load
- * and a second connection; no access says whom to ask, another failure says to reload. In English (the first
+ * and a second connection; no access says whom to ask, another failure says to reload. Its addresses are below the
+ * request's `prefix`; the held route counts with it and without it (a page's `location` has it). In English (the first
  * catalog): no server-made page picks a language yet.
  */
-function page(path: string, nonce: string): string {
+function page(path: string, { nonce, prefix }: HttpRequest): string {
 	return [
 		"<!doctype html>",
 		'<html lang="en">',
@@ -215,20 +222,23 @@ function page(path: string, nonce: string): string {
 		'<meta name="viewport" content="width=device-width, initial-scale=1">',
 		'<meta name="color-scheme" content="light dark">',
 		"<title>Pi Roam</title>",
+		...prefixTags(prefix),
 		`<style>${STYLE}</style>`,
 		`<p id=status>${messages("signingIn")}</p>`,
 		`<script nonce="${nonce}">`,
 		"const status = document.getElementById('status');",
-		`fetch(${JSON.stringify(path)}, { method: 'POST' })`,
+		`fetch(${JSON.stringify(prefix + path)}, { method: 'POST' })`,
 		"  .then((r) => (r.ok || r.status === 403 ? r.json().catch(() => undefined) : undefined), () => undefined)",
 		"  .then((answer) => {",
 		`    if (typeof answer?.token === 'string') { localStorage.setItem(${JSON.stringify(SIGN_IN_STORAGE)}, answer.token);`,
 		// A fragment is untrusted. Keep the origin fixed and take only a path and query that round-trip unchanged
 		// (no dot segments, backslashes or fragment), never a protocol-relative URL or a service route like sign-in.
-		"      const route = new URLSearchParams(location.hash.slice(1)).get('route');",
+		`      const prefix = ${JSON.stringify(prefix)};`,
+		"      const asked = new URLSearchParams(location.hash.slice(1)).get('route');",
+		"      const route = prefix !== '' && asked?.startsWith(prefix + '/') ? asked.slice(prefix.length) : asked;",
 		"      if (route?.startsWith('/') && route.length <= 2048 && !route.startsWith('//') && !route.startsWith('/_')) {",
 		"        const url = new URL(location.origin + route);",
-		"        if (url.pathname + url.search === route) { location.replace(url.href); return; }",
+		"        if (url.pathname + url.search === route) { location.replace(prefix + route); return; }",
 		"      }",
 		"      location.replace(answer.open); return; }",
 		"    if (answer?.refused === 'no-access' && typeof answer.owner === 'string') {",
@@ -236,6 +246,6 @@ function page(path: string, nonce: string): string {
 		`    status.textContent = ${JSON.stringify(messages("relayedSignInFailed"))}; });`,
 		"</script>",
 		// Start the post without waiting for either stylesheet over the relay.
-		...PAGE_STYLESHEETS.map((href) => `<link rel="stylesheet" href="${href}">`),
+		...PAGE_STYLESHEETS.map((href) => `<link rel="stylesheet" href="${prefix}${href}">`),
 	].join("\n");
 }

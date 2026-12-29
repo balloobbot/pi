@@ -17,7 +17,7 @@ import {
 	useMarkdownBlockOpen,
 } from "@earendil-works/elanor-markdown/react";
 import { Heading, InlineCode } from "@earendil-works/elanor-react";
-import { useLinkHref } from "@earendil-works/pi-roam/v1/web";
+import { pageAddress, pageUrl, useLinkHref } from "@earendil-works/pi-roam/v1/web";
 import {
 	type ComponentType,
 	cloneElement,
@@ -88,9 +88,11 @@ function addressOf(_url: string, _kind: "link" | "image", address: string | null
 function linked(address: string, href: LinkHref): string {
 	const url = URL.parse(address);
 	if (url?.origin !== location.origin) return address;
-	const path = url.pathname + url.search;
+	const path = pageAddress(url.pathname + url.search);
+	// Another app's address on the same origin.
+	if (path === undefined) return address;
 	const under = href(path);
-	return under === path ? address : under;
+	return under === pageUrl(path) ? address : under;
 }
 
 /** Start below the page title and stop at h6. */

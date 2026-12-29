@@ -14,7 +14,7 @@ import {
 	SIGN_OUT_PATH,
 	type SignInId,
 } from "@earendil-works/pi-roam/v1";
-import { plugin } from "@earendil-works/pi-roam/v1/web";
+import { pageUrl, plugin } from "@earendil-works/pi-roam/v1/web";
 import { signInOf } from "./contract.ts";
 import { signInPlugin } from "./plugin.ts";
 
@@ -41,7 +41,7 @@ export async function signOut(context: Context): Promise<void> {
 	const token = sessionStorage.getItem(PAGE_SIGN_IN_STORAGE);
 	let leave: string | undefined;
 	if (token !== null) {
-		const response = await fetch(SIGN_OUT_PATH, {
+		const response = await fetch(pageUrl(SIGN_OUT_PATH), {
 			method: "POST",
 			headers: { Authorization: `Bearer ${token}` },
 			signal: context.abortSignal,

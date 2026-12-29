@@ -3,6 +3,7 @@
 // the drag started in (the machine rule judged there) for that one call. A folder's carries only its text.
 
 import { type Ctx, lastName, type PiRoamPrincipal, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { pageUrl } from "@earendil-works/pi-roam/v1/web";
 import type { DragFile } from "@earendil-works/pi-roam/v1/web/mentions";
 import { Files } from "./contract.ts";
 import type { FileSubject } from "./file-mention.ts";
@@ -19,7 +20,7 @@ export function fileDragFile(subject: FileSubject, label: string, from: Workspac
 			try {
 				const { url } = await files.download({ path, lasts: "once" }, ctx);
 				// The host fetches it outside the page: an absolute address on the page's origin.
-				return new URL(url, location.href).href;
+				return new URL(pageUrl(url), location.href).href;
 			} finally {
 				files.release();
 			}

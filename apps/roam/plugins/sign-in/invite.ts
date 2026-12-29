@@ -51,7 +51,7 @@ export function serveInvite(host: FacetHost<PiRoamPrincipal>): void {
 			public: true as const,
 			handler: async (request: HttpRequest): Promise<HttpResponse> => ({
 				kind: "html",
-				body: inviteLinkPage(asRequested(INVITE_PATH, request.path), request.nonce),
+				body: inviteLinkPage(asRequested(INVITE_PATH, request.path), request),
 			}),
 		};
 		// No routes under the providers' prefix: an invite link points at the base's address, served below.
@@ -83,7 +83,7 @@ async function redeem(
 	if (relayed.kind === "relayed" && relayed.identity?.kind === "joining") {
 		await relayed.source.joined(relayed.identity, ctx);
 	}
-	return linkAnswer(done.open, done.token);
+	return linkAnswer(request, done.open, done.token);
 }
 
 /**

@@ -2,7 +2,7 @@
 // a plugin names one (`PublicBase`: a relay's page of the Pi, a host name's origin), so an owner on a loopback address
 // copies a link others can open.
 
-import { useHeld } from "@earendil-works/pi-roam/v1/web";
+import { pageAddress, useHeld } from "@earendil-works/pi-roam/v1/web";
 import { useMemo } from "react";
 import { PublicBase } from "./public-base.ts";
 
@@ -25,5 +25,7 @@ const BASE = ["base"] as const;
 /** `href` as `usePublicHref`'s function answers it under `base` (`null`: the page's own origin). */
 function publicHref(href: string, base: string | null): string {
 	if (base === null || URL.canParse(href)) return new URL(href, location.href).href;
-	return href === "/" ? base : `${base}${href}`;
+	// The public base is the Pi's own root: the page's prefix is no part of an address there.
+	const address = pageAddress(href) ?? href;
+	return address === "/" ? base : `${base}${address}`;
 }

@@ -183,7 +183,7 @@ export { Marked, type Tokens } from "marked";
 // `ws`'s WebSocket client, for server code whose refused upgrade must say why (Node's own WebSocket hides the
 // response's status): a Radius machine's channel.
 export { WebSocket } from "ws";
-export { callerKey } from "../../app.ts";
+export { callerKey, prefixTags } from "../../app.ts";
 // A plugin's own config file (target §28): declared in its facet, followed in its objects, reported per entry.
 export {
 	type ConfigCandidates,
