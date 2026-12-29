@@ -612,7 +612,8 @@ under the old `/_p4/` too, `install.md`, "Open"). A route
 about a thing reads `request.query` as the trust boundary it is, holds the thing **as the person**
 (`ctx.get(Kind.contract, { workspace, thing })`: admission applies), answers 403 when the member is absent, and ends a
 body the moment the hold loses it (`abortWhenLost(ref, member, controller, ctx)`, `/v1/server`). Every way out
-releases what it opened, once.
+releases what it opened, once. A proxy may serve the Pi below a path: page code asks a route at `pageUrl(path)`
+(`/v1/web`), never at the bare path ([page.md](page.md), "Below a path prefix").
 
 ## 6. Versions and migrations
 

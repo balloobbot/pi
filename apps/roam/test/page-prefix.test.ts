@@ -19,9 +19,9 @@ import {
 	type ThingId,
 	until,
 } from "@earendil-works/pi-roam/v1";
+import { WidgetKind } from "@earendil-works/pi-roam/v1/html-widgets";
 import { DocumentKind } from "@earendil-works/pi-roam/v1/markdown-documents";
 import { BROWSER_SKIP, DESKTOP, testServer, within } from "@earendil-works/pi-roam/v1/testing";
-import { WidgetKind } from "../plugins/html-widgets/contract.ts";
 import { type CodingWorld, codingWorld } from "./coding-world.ts";
 import { homeFolder } from "./home-folder.ts";
 import { pathTo } from "./page-tools.ts";
